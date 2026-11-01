@@ -257,19 +257,29 @@ export default function HomePage() {
       <header className="flex items-center justify-between px-3 pb-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-icon.png" alt="KingsSpace" className="h-9 w-9" />
-        {isLoggedIn ? (
+        <div className="flex items-center gap-2.5">
+          {/* Creators live from the app; Live TV stations have their own strip. */}
           <Link
-            href="/browse?tab=search"
-            aria-label="Search"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"
+            href="/streams"
+            className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-bold"
           >
-            <SearchIcon size={22} />
+            <span className="h-2 w-2 rounded-full bg-error" aria-hidden />
+            Live
           </Link>
-        ) : (
-          <Link href="/login" className="text-base font-bold">
-            Log in
-          </Link>
-        )}
+          {isLoggedIn ? (
+            <Link
+              href="/browse?tab=search"
+              aria-label="Search"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"
+            >
+              <SearchIcon size={22} />
+            </Link>
+          ) : (
+            <Link href="/login" className="text-base font-bold">
+              Log in
+            </Link>
+          )}
+        </div>
       </header>
 
       {error && (

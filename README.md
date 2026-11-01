@@ -16,9 +16,12 @@ the core experience as a mobile-first web app.
 | Clips (Shorts) | `/clips` | Full-screen vertical, snap-scroll, autoplay, infinite paging, like. `?id=` opens a specific clip. |
 | Watch | `/watch/[id]` | Video player, views/date, like, share, subscribe, description, comments (view + post), up-next. |
 | Channel | `/channel/[id]` | Cover, avatar, subscribe, video grid. |
-| Playlist | `/playlist/[id]` | Ordered playlist with play-through links. |
+| Playlist | `/playlist/[id]`, `/playlist/play/[playlistid]/[id]` | Ordered playlist with **Play all**; the player shows the queue, Previous/Next, and autoplays the next video. |
+| Live now | `/streams`, `/streams/[id]` | Creators broadcasting from the mobile app (Ant Media), refreshed every 20s; the viewer embeds Ant Media's `play.html` (WebRTC, HLS fallback — no camera/mic needed). |
 | KingsBot AI | `/kingsbot` | Chat UI backed by the `kingsspace/search/ask` endpoint, renders suggested videos. |
 | Profile | `/profile`, `/library/[section]` | Identity, creator shortcuts, shelves of your videos / playlists / likes / history with "View all" pages, settings & legal links, sign out. |
+| Edit profile | `/profile/edit` | Name, phone, bio and profile picture (picked from Gallery/Files, cropped to 360×360 JPEG). |
+| Home page layout | `/settings/home-layout` | Show, hide and reorder home sections; reset to default. |
 | Onboarding | `/welcome`, `/interests` | First-visit welcome for signed-out visitors; interests picker for signed-in users with none saved (skippable per session; `?mode=edit` from the You tab). |
 | Auth | `/login`, `/auth/callback` | Username/password login **and** KingsChat auth (launch `authCode` → server-side exchange; legacy web OAuth fallback). |
 | Upload | `/upload` | Auth-gated upload (Gallery/Files only inside the KingsChat webview), content-rating + 16+ declaration, text moderation screen. |

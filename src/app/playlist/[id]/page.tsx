@@ -45,27 +45,38 @@ export default function PlaylistPage({
     );
 
   const videos = Array.isArray(data.videos) ? data.videos : [];
+  // The playlist record sits under `playlist`, with the videos beside it.
+  const info = data.playlist ?? data;
+  const title = clean(info.playlist_title || info.title);
+  const description = clean(info.playlist_description || info.description);
 
   return (
     <div className="pb-8">
-      <PageHeader title={clean(data.title) || "Playlist"} />
+      <PageHeader title={title || "Playlist"} />
       <div className="p-4">
         <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-card">
           <Img
             backdrop
-            src={data.thumbnail || videoThumb(videos[0] || {})}
+            src={info.playlist_thumbnail || info.thumbnail || videoThumb(videos[0] || {})}
             alt=""
             className="h-full w-full"
           />
           <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/80 to-transparent p-3">
             <div>
-              <p className="text-lg font-bold text-white">{clean(data.title)}</p>
+              <p className="text-lg font-bold text-white">{title}</p>
               <p className="text-xs text-white/80">{videos.length} videos</p>
             </div>
           </div>
         </div>
-        {data.description && (
-          <p className="mt-3 text-sm text-subtext">{clean(data.description)}</p>
+        {description && <p className="mt-3 text-sm text-subtext">{description}</p>}
+        {videos.length > 0 && (
+          <Link
+            href={`/playlist/play/${id}/${videos[0].id}`}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 font-bold text-white"
+          >
+            <PlayIcon size={18} />
+            Play all
+          </Link>
         )}
       </div>
 
@@ -73,7 +84,7 @@ export default function PlaylistPage({
         {videos.map((v: any, i: number) => (
           <Link
             key={`${v.id}-${i}`}
-            href={`/watch/${v.id}`}
+            href={`/playlist/play/${id}/${v.id}`}
             className="flex items-center gap-3 rounded-lg p-1 hover:bg-card"
           >
             <span className="w-5 text-center text-xs text-subtext">{i + 1}</span>

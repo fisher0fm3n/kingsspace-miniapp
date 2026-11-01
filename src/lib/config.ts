@@ -11,6 +11,10 @@ export const ASK_API = `${NMT_API}/kingsspace/search/ask`;
 // External + internal search.
 export const EXTERNAL_VIDEO_SEARCH_API = `${NMT_API}/kingsspace/search/external/videos`;
 
+// Ant Media app that creators go live to from the mobile app. Its REST API
+// lists broadcasts (CORS-open, no key) and play.html is its viewer page.
+export const LIVE_APP_URL = "https://amediaingest.ceflix.org:5443/LiveApp";
+
 // Support / legal contact for the service (Contact page, deletion requests,
 // abuse reports). TODO(owner): confirm this is the monitored mailbox before
 // KingsChat onboarding review.

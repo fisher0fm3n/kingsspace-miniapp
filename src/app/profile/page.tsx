@@ -223,6 +223,7 @@ export default function ProfilePage() {
       {/* -------------------------------------------------------- actions */}
       <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-4">
         {[
+          { href: "/profile/edit", label: "Edit profile" },
           { href: "/studio", label: "Creator Dashboard" },
           { href: "/upload", label: "Upload" },
           { href: "/studio/channels", label: "My channels" },
@@ -267,6 +268,7 @@ export default function ProfilePage() {
         value={count(playlistItems)}
       />
       <Row href="/interests?mode=edit" label="Your interests" />
+      <Row href="/settings/home-layout" label="Home page" value="Sections & order" />
 
       {/* -------------------------------------------------------- shelves */}
       <Divider />
