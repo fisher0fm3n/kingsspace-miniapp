@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Spinner } from "@/components/Skeletons";
 import { Img } from "@/components/Img";
 import { UploadIcon, ImageIcon } from "@/components/Icons";
+import { ThumbnailCropper } from "@/components/upload/ThumbnailCropper";
 
 type UploadStatus = "idle" | "uploading" | "done" | "failed";
 
@@ -54,14 +55,36 @@ export default function UploadPage() {
   const inKcWebView = useIsKingsChatWebView();
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [thumbFile, setThumbFile] = useState<File | null>(null);
-  const [thumbPreview, setThumbPreview] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
   const [channelId, setChannelId] = useState("");
   const [privacy, setPrivacy] = useState<"public" | "private">("public");
   const [isShort, setIsShort] = useState(false);
+
+  // Thumbnail (required by the backend). "auto" follows the video type — 9:16
+  // for clips, 16:9 otherwise — and either orientation can be chosen outright.
+  const [thumbDataUrl, setThumbDataUrl] = useState("");
+  const [thumbOrientation, setThumbOrientation] = useState<
+    "auto" | "landscape" | "portrait"
+  >("auto");
+  const isPortraitThumb =
+    thumbOrientation === "auto" ? isShort : thumbOrientation === "portrait";
+  const thumbnailAspectRatio = isPortraitThumb ? 9 / 16 : 16 / 9;
+  const thumbnailOutputSize = isPortraitThumb
+    ? { width: 1080, height: 1920 }
+    : { width: 1280, height: 720 };
+  // Raw image handed to the cropper, and frames auto-grabbed from the video.
+  const [rawThumbImage, setRawThumbImage] = useState("");
+  const [showCropper, setShowCropper] = useState(false);
+  const [generatedThumbs, setGeneratedThumbs] = useState<string[]>([]);
+  // Source dimensions, so the API can cap the encoding ladder at the source
+  // resolution (a 720p upload is never encoded up to 1080p).
+  const [sourceSize, setSourceSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
   const [contentRating, setContentRating] = useState<"general" | "16+">(
     "general",
   );
@@ -81,10 +104,6 @@ export default function UploadPage() {
   const publishedRef = useRef(false);
   const tokenRef = useRef(token);
   tokenRef.current = token;
-
-  // A custom thumbnail is previewed at its own shape, so a 9:16 image is
-  // shown whole rather than cropped into a 16:9 box.
-  const [thumbAspect, setThumbAspect] = useState<number | null>(null);
 
   const videoRef = useRef<HTMLInputElement>(null);
   const thumbRef = useRef<HTMLInputElement>(null);
@@ -123,10 +142,67 @@ export default function UploadPage() {
     [videoPreview],
   );
 
-  const pickThumb = (file: File) => {
-    setThumbFile(file);
-    setThumbPreview(URL.createObjectURL(file));
-    setThumbAspect(null);
+  // Read a chosen image file and hand it to the cropper.
+  const pickThumbFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") {
+        setRawThumbImage(reader.result);
+        setShowCropper(true);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Grab a few frames from the chosen video to offer as ready-made thumbnails,
+  // and record the source dimensions. The first frame becomes the default
+  // thumbnail so publishing never fails for lack of one.
+  const generateThumbnailsFromVideo = (file: File) => {
+    try {
+      const url = URL.createObjectURL(file);
+      const video = document.createElement("video");
+      video.src = url;
+      video.muted = true;
+      video.addEventListener("loadedmetadata", () => {
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+          setSourceSize({ width: video.videoWidth, height: video.videoHeight });
+        }
+        const duration = video.duration;
+        if (!duration || !Number.isFinite(duration)) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        const captureTimes = [0.1, 0.3, 0.6, 0.8].map((p) =>
+          Math.min(duration * p, duration - 0.1),
+        );
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const images: string[] = [];
+        const captureAtIndex = (idx: number) => {
+          if (!ctx) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          if (idx >= captureTimes.length) {
+            URL.revokeObjectURL(url);
+            setGeneratedThumbs(images);
+            setThumbDataUrl((prev) => prev || images[0] || "");
+            return;
+          }
+          video.currentTime = captureTimes[idx];
+          video.onseeked = () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            images.push(canvas.toDataURL("image/jpeg", 0.8));
+            captureAtIndex(idx + 1);
+          };
+        };
+        captureAtIndex(0);
+      });
+    } catch {
+      // Frame grabbing is best-effort; a custom thumbnail is always available.
+    }
   };
 
   const cancelUpload = (id: string | null) => {
@@ -199,6 +275,7 @@ export default function UploadPage() {
 
   const pickVideo = (file: File) => {
     setVideoFile(file);
+    generateThumbnailsFromVideo(file);
     void startBackgroundUpload(file);
   };
 
@@ -223,6 +300,10 @@ export default function UploadPage() {
       );
     if (!name.trim()) return setError("Please enter a title.");
     if (!channelId) return setError("Please select a channel to upload to.");
+    if (!thumbDataUrl)
+      return setError(
+        "Please add a thumbnail — pick a frame or upload and crop your own.",
+      );
     if (!declared)
       return setError(
         "Please confirm your video follows the Content Rules and is suitable for viewers aged 16+.",
@@ -266,7 +347,13 @@ export default function UploadPage() {
       // so nothing above "16+" can be declared or published.
       form.append("content_rating", contentRating);
       form.append("age_declaration", "16plus_confirmed");
-      if (thumbFile) form.append("thumbnail", thumbFile, thumbFile.name);
+      // The backend requires a thumbnail and reads it with file_get_contents(),
+      // which accepts a base64 data URL via PHP's data:// stream wrapper.
+      form.append("thumbnail", thumbDataUrl);
+      if (sourceSize) {
+        form.append("source_width", String(sourceSize.width));
+        form.append("source_height", String(sourceSize.height));
+      }
 
       const { status, json } = await postForm(
         "/api/upload?action=publish",
@@ -481,47 +568,138 @@ export default function UploadPage() {
           />
         </div>
 
-        {/* Thumbnail */}
+        {/* Thumbnail (required) */}
         <div>
-          <label className="mb-1.5 block text-sm font-semibold">
-            Thumbnail (optional)
-          </label>
+          <label className="mb-1.5 block text-sm font-semibold">Thumbnail</label>
+
+          {/* Orientation */}
+          <div className="mb-2 flex gap-2">
+            {(
+              [
+                { v: "auto", label: "Auto" },
+                { v: "landscape", label: "Landscape 16:9" },
+                { v: "portrait", label: "Portrait 9:16" },
+              ] as const
+            ).map((o) => (
+              <button
+                type="button"
+                key={o.v}
+                onClick={() => setThumbOrientation(o.v)}
+                className="flex-1 rounded-xl border px-2 py-2 text-xs font-semibold"
+                style={{
+                  borderColor:
+                    thumbOrientation === o.v
+                      ? "var(--primary)"
+                      : "var(--border)",
+                  color:
+                    thumbOrientation === o.v
+                      ? "var(--primary)"
+                      : "var(--subtext)",
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Preview at the selected shape */}
           <button
             type="button"
             onClick={() => thumbRef.current?.click()}
-            className="relative flex w-full max-w-[220px] items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-card"
-            style={{ aspectRatio: thumbAspect ?? 16 / 9 }}
+            className="relative mx-auto flex items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-card"
+            style={{
+              aspectRatio: thumbnailAspectRatio,
+              width: isPortraitThumb ? 140 : 240,
+              maxWidth: "100%",
+            }}
           >
-            {thumbPreview ? (
+            {thumbDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={thumbPreview}
+                src={thumbDataUrl}
                 alt=""
-                onLoad={(e) => {
-                  const img = e.currentTarget;
-                  if (img.naturalWidth && img.naturalHeight)
-                    setThumbAspect(img.naturalWidth / img.naturalHeight);
-                }}
-                className="h-full w-full object-contain"
+                className="h-full w-full object-cover"
               />
             ) : (
               <span className="flex flex-col items-center gap-1.5 text-subtext">
                 <ImageIcon size={22} />
                 <span className="text-xs font-semibold">Add thumbnail</span>
-                <span className="text-[10px]">16:9 or 9:16, kept whole</span>
+                <span className="text-[10px]">
+                  {isPortraitThumb ? "9:16" : "16:9"}
+                </span>
               </span>
             )}
-            <input
-              ref={thumbRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) pickThumb(f);
-              }}
-            />
           </button>
+
+          {/* Actions */}
+          <div className="mt-2 flex items-center justify-center gap-4 text-xs">
+            <button
+              type="button"
+              onClick={() => thumbRef.current?.click()}
+              className="font-semibold text-primary"
+            >
+              {thumbDataUrl ? "Upload a different image" : "Upload an image"}
+            </button>
+            {thumbDataUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRawThumbImage(thumbDataUrl);
+                  setShowCropper(true);
+                }}
+                className="font-semibold text-primary"
+              >
+                Re-crop
+              </button>
+            )}
+          </div>
+
+          {/* Frames grabbed from the video */}
+          {generatedThumbs.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs text-subtext">
+                Or pick a frame from your video:
+              </p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {generatedThumbs.map((frame, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    onClick={() => {
+                      setRawThumbImage(frame);
+                      setShowCropper(true);
+                    }}
+                    className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border"
+                    style={{
+                      borderColor:
+                        thumbDataUrl === frame
+                          ? "var(--primary)"
+                          : "var(--border)",
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={frame}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <input
+            ref={thumbRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) pickThumbFile(f);
+              e.target.value = "";
+            }}
+          />
         </div>
 
         {/* Type + privacy */}
@@ -639,6 +817,19 @@ export default function UploadPage() {
               : "Publish"}
         </button>
       </form>
+
+      {showCropper && rawThumbImage && (
+        <ThumbnailCropper
+          src={rawThumbImage}
+          aspectRatio={thumbnailAspectRatio}
+          output={thumbnailOutputSize}
+          onCancel={() => setShowCropper(false)}
+          onApply={(dataUrl) => {
+            setThumbDataUrl(dataUrl);
+            setShowCropper(false);
+          }}
+        />
+      )}
     </div>
   );
 }
