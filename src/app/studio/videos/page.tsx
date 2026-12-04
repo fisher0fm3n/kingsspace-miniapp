@@ -6,7 +6,13 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { deleteVideo, getUserVideos } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { clean, fixCdn, formatViews, timeAgo } from "@/lib/utils";
+import {
+  clean,
+  fixCdn,
+  formatViews,
+  isProcessing,
+  timeAgo,
+} from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
 import { Spinner } from "@/components/Skeletons";
 import { Img } from "@/components/Img";
@@ -80,6 +86,11 @@ export default function StudioVideos() {
                   alt={clean(v.videos_title)}
                   className="h-full w-full"
                 />
+                {isProcessing(v) && (
+                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    Processing
+                  </span>
+                )}
               </Link>
               <div className="flex min-w-0 flex-1 flex-col">
                 <Link href={`/watch/${v.id}`} className="min-w-0">

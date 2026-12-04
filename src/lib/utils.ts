@@ -129,6 +129,17 @@ export function isShort(item: VideoItem): boolean {
 }
 
 /**
+ * Still encoding: `processingStatus` becomes "1" once the encoder calls back.
+ * Live streams never carry it. Mirrors the RN app's studio/videos isProcessing.
+ */
+export function isProcessing(item: any): boolean {
+  return (
+    String(item?.isLive ?? "0") !== "1" &&
+    String(item?.processingStatus ?? "1") !== "1"
+  );
+}
+
+/**
  * "1 video" / "24 videos". Returns null when the API did not send a count, so
  * a tag is simply not shown against an older API rather than reading "0".
  */

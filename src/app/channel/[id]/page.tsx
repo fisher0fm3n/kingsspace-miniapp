@@ -7,7 +7,14 @@ import { useQuery } from "@tanstack/react-query";
 import { getChannel, subscribeChannel } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { block, isBlocked, unblock } from "@/lib/blocklist";
-import { clean, formatViews, timeAgo, videoThumb, videoTitle } from "@/lib/utils";
+import {
+  clean,
+  formatViews,
+  isProcessing,
+  timeAgo,
+  videoThumb,
+  videoTitle,
+} from "@/lib/utils";
 import { publicViewCountLabel } from "@/lib/views";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
@@ -27,6 +34,12 @@ export default function ChannelPage({
   const { data, isLoading, error } = useQuery({
     queryKey: ["channel", id, token],
     queryFn: () => getChannel(id, token || null),
+    // While an upload is still encoding, poll so it flips to ready on its own
+    // (encoding takes seconds to several minutes).
+    refetchInterval: (query) => {
+      const vids = (query.state.data as any)?.videos;
+      return Array.isArray(vids) && vids.some(isProcessing) ? 15_000 : false;
+    },
   });
 
   const [subscribed, setSubscribed] = useState(false);
@@ -107,6 +120,9 @@ export default function ChannelPage({
     );
 
   const videos = Array.isArray(data.videos) ? data.videos : [];
+  const processingCount = isOwnChannel
+    ? videos.filter(isProcessing).length
+    : 0;
   const cover = ch.cover || data.cover || data.cover_image || data.banner;
   const avatar =
     ch.url ||
@@ -197,33 +213,70 @@ export default function ChannelPage({
         </p>
       )}
 
+      {processingCount > 0 && (
+        <div className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
+          <Spinner size={18} />
+          <p className="text-sm">
+            {processingCount === 1
+              ? "Your video is being processed."
+              : `${processingCount} videos are being processed.`}{" "}
+            <span className="text-subtext">
+              It can take a few minutes. This page updates when it&apos;s ready.
+            </span>
+          </p>
+        </div>
+      )}
+
       {!blocked && (
       <div className="mt-2 grid grid-cols-1 gap-4 p-4">
-        {videos.map((v: any, i: number) => (
-          <Link key={`${v.id}-${i}`} href={`/watch/${v.id}`} className="block">
-            <div className="aspect-video w-full overflow-hidden rounded-lg bg-card">
-              <Img
-                backdrop
-                src={videoThumb(v)}
-                alt=""
-                className="h-full w-full"
-              />
+        {videos.map((v: any, i: number) => {
+          // Owners see their still-encoding uploads; there's nothing to play
+          // yet, so show a badge instead of linking to the player.
+          const processing = isOwnChannel && isProcessing(v);
+          const body = (
+            <>
+              <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-card">
+                <Img
+                  backdrop
+                  src={videoThumb(v)}
+                  alt=""
+                  className="h-full w-full"
+                />
+                {processing && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/50">
+                    <span className="flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white">
+                      <Spinner size={14} /> Processing
+                    </span>
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 line-clamp-2 text-sm font-medium">
+                {videoTitle(v)}
+              </p>
+              <p className="mt-0.5 text-xs text-subtext">
+                {[
+                  processing
+                    ? "Processing"
+                    : // Withheld below 1K - see lib/views. Subscriber counts
+                      // above are not video views and keep their full number.
+                      publicViewCountLabel(v.numOfViews ?? v.views),
+                  timeAgo(v.uploadtime),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </>
+          );
+          return processing ? (
+            <div key={`${v.id}-${i}`} className="block" aria-busy="true">
+              {body}
             </div>
-            <p className="mt-2 line-clamp-2 text-sm font-medium">
-              {videoTitle(v)}
-            </p>
-            <p className="mt-0.5 text-xs text-subtext">
-              {[
-                // Withheld below 1K - see lib/views. Subscriber counts above
-                // are not video views and keep their full number.
-                publicViewCountLabel(v.numOfViews ?? v.views),
-                timeAgo(v.uploadtime),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </Link>
-        ))}
+          ) : (
+            <Link key={`${v.id}-${i}`} href={`/watch/${v.id}`} className="block">
+              {body}
+            </Link>
+          );
+        })}
         {videos.length === 0 && (
           <div className="col-span-full">
             <EmptyState

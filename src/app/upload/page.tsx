@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getUserChannels } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useIsKingsChatWebView } from "@/lib/kcwebview";
@@ -49,6 +49,7 @@ function postForm(
 
 export default function UploadPage() {
   const router = useRouter();
+  const qc = useQueryClient();
   const { token, isLoggedIn, loading } = useAuth();
   // Inside the KingsChat webview, uploads must come from Gallery/Files only —
   // direct camera capture is a host-side capability KingsChat has not granted.
@@ -362,6 +363,12 @@ export default function UploadPage() {
 
       if (status >= 200 && status < 300 && json?.status !== false) {
         publishedRef.current = true;
+        // The channel page is cached (5-min staleTime) — often from landing on
+        // it right after creating the channel — so without this it showed the
+        // old, empty video list. Remove (not just invalidate) so it loads fresh
+        // instead of flashing the stale list first.
+        qc.removeQueries({ queryKey: ["channel", String(channelId)] });
+        qc.removeQueries({ queryKey: ["user-videos"] });
         router.replace(`/channel/${channelId}`);
         return;
       }
