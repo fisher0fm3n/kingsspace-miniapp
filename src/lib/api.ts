@@ -365,17 +365,59 @@ export const subscribeChannel = (channelId: string | number, token: string) =>
   });
 
 /** `{status, message}` */
+/** Deletes one of the viewer's own comments (the API refuses anyone else's). */
+export const deleteComment = (
+  commentId: string | number,
+  token: string,
+): Promise<{ status: boolean; message?: string }> =>
+  ceflix("video/comment/delete", {
+    method: "POST",
+    body: { comment: commentId, token },
+    token,
+  });
+
+/** Posts a comment, or a reply when `parent` is the comment it answers. */
 export const addComment = (
   videoId: string | number,
   comment: string,
   token: string,
+  parent?: string | number,
 ): Promise<{
   status: boolean;
   message?: string;
+  comment_id?: number;
 }> =>
   ceflix("video/comment/add", {
     method: "POST",
-    body: { video: videoId, comment, token },
+    body: { video: videoId, comment, token, ...(parent ? { parent } : {}) },
+    token,
+  });
+
+/** A page of a comment's replies, oldest first. */
+export const getReplies = (
+  commentId: string | number,
+  page = 1,
+  token?: string | null,
+) =>
+  ceflix("video/comment/replies", {
+    method: "POST",
+    body: token ? { comment: commentId, page, per_page: 10, token } : { comment: commentId, page, per_page: 10 },
+    token: token ?? null,
+  }).then((j) => ({
+    replies: Array.isArray(j?.data) ? j.data : [],
+    hasMore:
+      Number(j?.pagination?.current_page ?? page) <
+      Number(j?.pagination?.last_page ?? page),
+  }));
+
+/** Likes a comment or reply, or takes the like back. */
+export const toggleCommentLike = (
+  commentId: string | number,
+  token: string,
+): Promise<{ status: boolean; liked: boolean; likes: number }> =>
+  ceflix("video/comment/like", {
+    method: "POST",
+    body: { comment: commentId, token },
     token,
   });
 

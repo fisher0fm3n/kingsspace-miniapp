@@ -4,16 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addComment, getComments } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { block, commentAuthorId, commentAuthorName, isBlocked } from "@/lib/blocklist";
+import {
+  block,
+  commentAuthorId,
+  commentAuthorName,
+  isBlocked,
+  userHandle,
+} from "@/lib/blocklist";
 import { moderateText } from "@/lib/moderation";
-import { clean, fixCdn, timeAgo } from "@/lib/utils";
-import { Img } from "@/components/Img";
 import { Spinner } from "@/components/Skeletons";
 import { CloseIcon, CommentIcon, SendIcon } from "@/components/Icons";
+import { CommentThread } from "@/components/watch/CommentThread";
+import { ReportModal } from "@/components/watch/WatchModals";
 
 const PAGE_SIZE = 20;
 const MAX_COMMENT_LENGTH = 500;
-const DEFAULT_AVATAR = "https://ceflix.org/images/avatar.png";
 
 type Comment = Record<string, any>;
 
@@ -47,8 +52,30 @@ export function ClipComments({
   const [posting, setPosting] = useState(false);
   const [draft, setDraft] = useState("");
   const [blockVersion, setBlockVersion] = useState(0);
+  const [reportId, setReportId] = useState<string | number | null>(null);
 
   const listRef = useRef<HTMLDivElement>(null);
+
+  const currentUserId = String(user?.userID ?? user?.id ?? "").trim();
+
+  const requireLogin = useCallback(() => {
+    if (isLoggedIn) return true;
+    router.push("/login");
+    return false;
+  }, [isLoggedIn, router]);
+
+  // A deleted comment comes out of the clip's count; replies aren't in it.
+  const onRemoved = useCallback(
+    (id: string | number) => {
+      setComments((prev) => prev.filter((c) => c.id !== id));
+      setTotal((n) => {
+        const next = Math.max(0, n - 1);
+        onCountChange?.(next);
+        return next;
+      });
+    },
+    [onCountChange],
+  );
 
   const load = useCallback(
     async (nextPage: number, append: boolean) => {
@@ -89,11 +116,11 @@ export function ClipComments({
   // Escape closes, matching the other overlays.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && reportId == null) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, reportId]);
 
   const visible = useMemo(() => {
     void blockVersion;
@@ -149,6 +176,7 @@ export function ClipComments({
       const optimistic: Comment = {
         id: `pending-${Date.now()}`,
         name: [user?.fname, user?.lname].filter(Boolean).join(" ") || "You",
+        handle: userHandle(user),
         profile_pic: user?.profile_pic || "",
         comment: text,
         datetime: new Date().toISOString(),
@@ -238,38 +266,36 @@ export function ClipComments({
             </div>
           ) : (
             <div className="space-y-4">
-              {visible.map((c, i) => (
-                <div
-                  key={c.id ?? i}
-                  className={`flex gap-3 ${c.__pending ? "opacity-60" : ""}`}
-                >
-                  <Img
-                    src={fixCdn(c.profile_pic || c.image) || DEFAULT_AVATAR}
-                    alt=""
-                    className="h-8 w-8 shrink-0 rounded-full bg-card object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-subtext">
-                      {clean(c.name || c.username || c.fname || "User")}{" "}
-                      <span className="font-normal">
-                        {c.__pending
-                          ? "Posting…"
-                          : timeAgo(c.datetime || c.created_at || c.com_time)}
-                      </span>
-                    </p>
-                    <p className="text-sm">{clean(c.comment || c.body)}</p>
+              {visible.map((c, i) =>
+                c.__pending ? (
+                  // Posted from here, not on the server yet: nothing to act on.
+                  <div key={c.id} className="pointer-events-none opacity-60">
+                    <CommentThread
+                      comment={c}
+                      videoId={String(clipId)}
+                      token={null}
+                      currentUserId=""
+                      requireLogin={() => false}
+                      onReport={() => {}}
+                      onBlock={() => {}}
+                      onRemoved={() => {}}
+                    />
                   </div>
-                  {!c.__pending && (
-                    <button
-                      onClick={() => onBlockAuthor(c)}
-                      className="shrink-0 self-start text-xs font-semibold text-subtext"
-                      aria-label={`Block ${commentAuthorName(c)}`}
-                    >
-                      Block
-                    </button>
-                  )}
-                </div>
-              ))}
+                ) : (
+                  <CommentThread
+                    key={c.id ?? i}
+                    comment={c}
+                    videoId={String(clipId)}
+                    token={token || null}
+                    currentUserId={currentUserId}
+                    viewerAvatar={isLoggedIn ? user?.profile_pic : null}
+                    requireLogin={requireLogin}
+                    onReport={setReportId}
+                    onBlock={onBlockAuthor}
+                    onRemoved={() => onRemoved(c.id)}
+                  />
+                ),
+              )}
 
               {loadingMore && (
                 <div className="flex justify-center py-3">
@@ -301,6 +327,15 @@ export function ClipComments({
           </button>
         </form>
       </div>
+
+      {reportId != null && (
+        <ReportModal
+          kind="comment"
+          targetId={reportId}
+          token={token}
+          onClose={() => setReportId(null)}
+        />
+      )}
     </div>
   );
 }

@@ -199,6 +199,13 @@ export const CompassIcon = ({ size, ...p }: P) => (
   </svg>
 );
 
+export const LinkIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M10 13.5a4.5 4.5 0 0 0 6.4.4l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4l-1.4 1.4" />
+    <path d="M14 10.5a4.5 4.5 0 0 0-6.4-.4l-2.6 2.6a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4" />
+  </svg>
+);
+
 export const CloseIcon = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}>
     <path d="M18 6 6 18M6 6l12 12" />
@@ -221,5 +228,33 @@ export const SendIcon = ({ size, ...p }: P) => (
 export const VerifiedIcon = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p} fill="currentColor" stroke="none">
     <path d="m12 1.5 2.4 1.9 3-.3 1 2.9 2.7 1.4-.9 2.9L23 14l-1.8 2.3.9 2.9-2.7 1.4-1 2.9-3-.3L12 25l-2.4-2.4-3 .3-1-2.9-2.7-1.4.9-2.9L1 14l1.8-2.3-.9-2.9L4.6 7l1-2.9 3 .3z" />
+  </svg>
+);
+
+/** YouTube's like thumb: a thin outline with its own cuff, solid once liked. */
+export const ThumbUpIcon = ({ size, filled, ...p }: P & { filled?: boolean }) => (
+  <svg {...base(size)} strokeWidth={1.6} fill={filled ? "currentColor" : "none"} {...p}>
+    <path d="M7 10v12" />
+    <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+  </svg>
+);
+
+export const MoreVerticalIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const ChevronDownIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+export const ChevronUpIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="m6 15 6-6 6 6" />
   </svg>
 );

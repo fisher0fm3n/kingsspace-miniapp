@@ -57,12 +57,29 @@ export function commentAuthorId(c: {
   return String(id).trim();
 }
 
+/** "@sevn" when the API sends their username, else their name. */
 export function commentAuthorName(c: {
+  handle?: string | null;
   username?: string;
   name?: string;
   fname?: string;
 }): string {
+  if (c.handle) return `@${String(c.handle).trim()}`;
   return String(c.name || c.username || c.fname || "this user").trim();
+}
+
+/**
+ * The signed-in user's handle, worked out the way the API does for comments:
+ * their KingsChat username, else the one they signed up with (never an
+ * email address).
+ */
+export function userHandle(
+  user: { kcUsername?: string | null; username?: string | null } | null | undefined,
+): string | null {
+  const kc = String(user?.kcUsername ?? "").trim();
+  if (kc) return kc;
+  const name = String(user?.username ?? "").trim().replace(/^kc:/, "");
+  return name && !name.includes("@") ? name : null;
 }
 
 export function getBlocked(): BlockedEntry[] {

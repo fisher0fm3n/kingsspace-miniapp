@@ -64,6 +64,7 @@ export type ClipItem = {
   id: string | number;
   url: string;
   ios_url?: string;
+  thumbnail?: string;
   videos_title?: string;
   title?: string;
   likes: number;
@@ -77,6 +78,7 @@ export type CurrentUser = {
   id?: number | string;
   userID?: string;
   username?: string;
+  kcUsername?: string | null;
   fname?: string;
   lname?: string;
   profile_pic?: string;

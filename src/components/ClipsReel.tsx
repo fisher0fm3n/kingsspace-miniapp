@@ -5,12 +5,14 @@ import Link from "next/link";
 import { getClips, likeVideo } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { ClipItem } from "@/lib/types";
-import { clean } from "@/lib/utils";
+import { clean, fixCdn } from "@/lib/utils";
 import { loadViewedClipIds, rememberViewedClip } from "@/lib/clipHistory";
 import { Spinner } from "@/components/Skeletons";
 import { Img } from "@/components/Img";
 import { HeartIcon, CommentIcon, ShareIcon } from "@/components/Icons";
 import { ClipComments } from "@/components/ClipComments";
+import { ShareSheet } from "@/components/ShareSheet";
+import { shareVideoUrl } from "@/lib/kingschatShare";
 
 function normalizeClip(item: any): ClipItem | null {
   const id = item?.id;
@@ -51,6 +53,7 @@ function ClipSlide({
   const { token, isLoggedIn } = useAuth();
   const [liked, setLiked] = useState(clip.liked);
   const [likes, setLikes] = useState(clip.likes);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     const v = ref.current;
@@ -111,12 +114,7 @@ function ClipSlide({
           <span className="text-xs">{clip.comments || 0}</span>
         </button>
         <button
-          onClick={() => {
-            if (navigator.share)
-              navigator
-                .share({ title: clip.title, url: location.href })
-                .catch(() => {});
-          }}
+          onClick={() => setShareOpen(true)}
           className="flex flex-col items-center"
         >
           <ShareIcon size={26} />
@@ -140,6 +138,16 @@ function ClipSlide({
         </Link>
         <p className="mt-2 line-clamp-2 text-sm">{clean(clip.title)}</p>
       </div>
+      {shareOpen && (
+        <ShareSheet
+          heading="Share clip"
+          title={clean(clip.title)}
+          url={`https://kingsspace.online/ceclips/${clip.id}`}
+          imageUrl={fixCdn(clip.thumbnail)}
+          videoUrl={shareVideoUrl(clip)}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </div>
   );
 }

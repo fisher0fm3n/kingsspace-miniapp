@@ -15,8 +15,8 @@ import { clean } from "@/lib/utils";
 import { Spinner } from "@/components/Skeletons";
 import { CheckIcon } from "@/components/Icons";
 
-/** Bottom-sheet shell shared by the playlist + report modals. */
-function Sheet({
+/** Bottom-sheet shell shared by the playlist, report and share sheets. */
+export function Sheet({
   title,
   onClose,
   children,

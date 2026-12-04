@@ -55,11 +55,13 @@ import {
   QualityModal,
   ReportModal,
 } from "@/components/watch/WatchModals";
+import { ShareSheet } from "@/components/ShareSheet";
+import { CommentThread } from "@/components/watch/CommentThread";
+import { shareVideoUrl } from "@/lib/kingschatShare";
 
 const AUTOPLAY_KEY = "kingsspace.watch.autoplay";
 /** How long the overlay buttons stay up after a tap or once playback starts. */
 const CONTROLS_HIDE_MS = 3500;
-const DEFAULT_AVATAR = "https://ceflix.org/images/avatar.png";
 
 export default function WatchPage({
   params,
@@ -124,6 +126,7 @@ export default function WatchPage({
   const [posting, setPosting] = useState(false);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [commentReportId, setCommentReportId] = useState<
     string | number | null
   >(null);
@@ -494,12 +497,7 @@ export default function WatchPage({
             Report
           </button>
           <button
-            onClick={() => {
-              if (!navigator.share) return;
-              navigator
-                .share({ title: videoTitle(video), url: location.href })
-                .catch(() => {});
-            }}
+            onClick={() => setShareOpen(true)}
             className="flex items-center gap-1.5 rounded-full bg-card px-4 py-2 text-sm font-semibold"
           >
             <ShareIcon size={18} />
@@ -582,54 +580,20 @@ export default function WatchPage({
           </button>
         </form>
         <div className="space-y-4">
-          {comments.map((c: any, i: number) => {
-            const isOwnComment =
-              currentUserId !== "" && commentAuthorId(c) === currentUserId;
-            return (
-              <div key={i} className="flex gap-3">
-                <Img
-                  src={
-                    fixCdn(c.profile_pic || c.image) ||
-                    channelThumb(video) ||
-                    DEFAULT_AVATAR
-                  }
-                  className="h-8 w-8 shrink-0 rounded-full bg-card object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-subtext">
-                    {clean(c.name || c.username || c.fname || "User")}{" "}
-                    <span className="font-normal">
-                      {timeAgo(c.datetime || c.created_at)}
-                    </span>
-                  </p>
-                  <p className="text-sm">{clean(c.comment || c.body)}</p>
-                </div>
-                {/* You can't block or report your own comment. */}
-                {!isOwnComment && (
-                  <div className="flex shrink-0 flex-col items-end gap-1.5 self-start">
-                    <button
-                      onClick={() => onBlockCommenter(c)}
-                      className="text-xs font-semibold text-subtext"
-                      aria-label={`Block ${commentAuthorName(c)}`}
-                    >
-                      Block
-                    </button>
-                    {c.id != null && (
-                      <button
-                        onClick={() =>
-                          requireLogin() && setCommentReportId(c.id)
-                        }
-                        className="text-xs font-semibold text-subtext"
-                        aria-label="Report comment"
-                      >
-                        Report
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {comments.map((c: any, i: number) => (
+            <CommentThread
+              key={c.id ?? i}
+              comment={c}
+              videoId={id}
+              token={token || null}
+              currentUserId={currentUserId}
+              viewerAvatar={isLoggedIn ? user?.profile_pic : null}
+              requireLogin={requireLogin}
+              onReport={setCommentReportId}
+              onBlock={onBlockCommenter}
+              onRemoved={() => refetchComments()}
+            />
+          ))}
           {comments.length === 0 && (
             <p className="text-sm text-subtext">No comments yet.</p>
           )}
@@ -677,6 +641,17 @@ export default function WatchPage({
           activeLabel={activeQualityLabel}
           onSelect={onSelectQuality}
           onClose={() => setQualityOpen(false)}
+        />
+      )}
+
+      {shareOpen && (
+        <ShareSheet
+          heading="Share video"
+          title={videoTitle(video)}
+          url={`https://kingsspace.online/videos/watch/${id}`}
+          imageUrl={fixCdn(videoThumb(video))}
+          videoUrl={shareVideoUrl(video)}
+          onClose={() => setShareOpen(false)}
         />
       )}
 
