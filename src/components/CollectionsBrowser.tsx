@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCollections } from "@/lib/api";
 import type { Collection } from "@/lib/types";
 import { clean } from "@/lib/utils";
+import { useHydrated } from "@/lib/useHydrated";
 import { PlayIcon, SearchIcon } from "@/components/Icons";
 import { Img } from "@/components/Img";
 import {
@@ -19,12 +20,15 @@ import {
  * playlist in every collection rather than filtering these cards.
  */
 export function CollectionsBrowser() {
-  const { data, isLoading, error } = useQuery<Collection[]>({
+  const hydrated = useHydrated();
+  const { data, isLoading: queryLoading, error } = useQuery<Collection[]>({
     queryKey: ["collections"],
     queryFn: getCollections,
     staleTime: 1000 * 60 * 10,
   });
 
+  // Cached data must not show until hydration is done (see useHydrated).
+  const isLoading = queryLoading || !hydrated;
   const [term, setTerm] = useState("");
   const collections = data ?? [];
   const searching = isCollectionSearchActive(term);

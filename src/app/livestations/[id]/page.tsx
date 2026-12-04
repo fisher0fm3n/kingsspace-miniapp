@@ -4,6 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { getLiveStations } from "@/lib/api";
+import { useHydrated } from "@/lib/useHydrated";
 import type { Station } from "@/lib/types";
 import { clean } from "@/lib/utils";
 import {
@@ -29,9 +30,10 @@ export default function LiveStationPage({
   const { id } = use(params);
   const router = useRouter();
 
+  const hydrated = useHydrated();
   const {
-    data: stations = [],
-    isLoading,
+    data: queryStations = [],
+    isLoading: queryLoading,
     error,
     refetch,
   } = useQuery<Station[]>({
@@ -39,6 +41,9 @@ export default function LiveStationPage({
     queryFn: getLiveStations,
     staleTime: 1000 * 60 * 5,
   });
+  // Cached data must not show until hydration is done (see useHydrated).
+  const stations = hydrated ? queryStations : [];
+  const isLoading = queryLoading || !hydrated;
 
   const [currentId, setCurrentId] = useState(String(id));
   const [descExpanded, setDescExpanded] = useState(false);

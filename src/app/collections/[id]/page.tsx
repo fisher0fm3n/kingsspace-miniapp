@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { getCollectionPlaylists } from "@/lib/api";
+import { useHydrated } from "@/lib/useHydrated";
 import { clean, fixCdn, timeAgo } from "@/lib/utils";
 import { Spinner } from "@/components/Skeletons";
 import { Img } from "@/components/Img";
@@ -104,12 +105,15 @@ export default function CollectionDetail({
   const router = useRouter();
   const [term, setTerm] = useState("");
 
-  const { data, isLoading, error } = useQuery({
+  const hydrated = useHydrated();
+  const { data, isLoading: queryLoading, error } = useQuery({
     queryKey: ["collection-playlists", id],
     queryFn: () => getCollectionPlaylists(id),
     staleTime: 1000 * 60 * 10,
   });
 
+  // Cached data must not show until hydration is done (see useHydrated).
+  const isLoading = queryLoading || !hydrated;
   const collection = data?.collection;
 
   // A playlist whose videos no longer resolve has nothing to show.

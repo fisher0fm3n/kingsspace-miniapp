@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { KC_AUTH_CODE_KEY } from "@/lib/kingschat";
@@ -16,6 +16,7 @@ import {
 } from "./Icons";
 import { Img } from "./Img";
 import { OnboardingGate } from "./onboarding/OnboardingGate";
+import { NavProgress } from "./NavProgress";
 
 const TABS = [
   { href: "/", label: "Home", icon: HomeIcon, match: (p: string) => p === "/" },
@@ -88,6 +89,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-background shadow-[0_0_60px_rgba(0,0,0,0.6)] sm:border-x sm:border-border">
       <OnboardingGate />
+      {/* useSearchParams needs a Suspense boundary to keep static pages static. */}
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
       <main className={immersive ? "flex-1" : "flex-1 pb-[64px]"}>{children}</main>
 
       {!immersive && (

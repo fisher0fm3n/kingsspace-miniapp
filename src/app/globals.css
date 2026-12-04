@@ -90,6 +90,19 @@ a {
   animation: spin 0.7s linear infinite;
 }
 
+/* Top progress bar shown while a tapped link's route loads (NavProgress). */
+@keyframes nav-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+.nav-progress-bar {
+  animation: nav-progress 1s ease-in-out infinite;
+}
+
 /* Language row in the home popup: a thin scrollbar that stays visible, so the
    row reads as scrollable even before anyone drags it. */
 .popup-languages {

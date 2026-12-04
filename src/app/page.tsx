@@ -23,6 +23,7 @@ import {
 import { StationLogoRow } from "@/components/home/StationLogoRow";
 import { HomePopupModal } from "@/components/home/HomePopupModal";
 import { SearchIcon } from "@/components/Icons";
+import { useHydrated } from "@/lib/useHydrated";
 
 /** Rows a section shows before offering "Show more"; the grid is two across. */
 const GRID_COLUMNS = 2;
@@ -123,6 +124,7 @@ function SectionBlock({
 
 export default function HomePage() {
   const { isLoggedIn, token } = useAuth();
+  const hydrated = useHydrated();
 
   // Keyed on the token because the home payload is personalised when one is
   // present — a shared key would serve the previous account's feed.
@@ -249,7 +251,8 @@ export default function HomePage() {
     return out;
   }, [payload, newsPosts]);
 
-  if (isLoading) return <HomeSkeleton />;
+  // Cached feed data must not show until hydration is done (see useHydrated).
+  if (isLoading || !hydrated) return <HomeSkeleton />;
 
   return (
     <div className="pb-4 pt-3">
