@@ -606,6 +606,31 @@ export const updateChannel = (
   });
 };
 
+// Channel thumbnail/cover are updated through their own endpoints (not
+// channel/update), each taking a base64 data URL as `image`. Mirrors the RN
+// app's channel/thumb/update and channel/cover/update.
+export const updateChannelThumbnail = (
+  channelId: string | number,
+  image: string, // data URL
+  token: string,
+) =>
+  ceflix("channel/thumb/update", {
+    method: "POST",
+    body: { token, channel_id: channelId, image },
+    token,
+  });
+
+export const updateChannelCover = (
+  channelId: string | number,
+  image: string, // data URL
+  token: string,
+) =>
+  ceflix("channel/cover/update", {
+    method: "POST",
+    body: { token, channel_id: channelId, image },
+    token,
+  });
+
 export const deleteChannel = (channelId: string | number, token: string) =>
   ceflix("channel/delete", {
     method: "POST",
