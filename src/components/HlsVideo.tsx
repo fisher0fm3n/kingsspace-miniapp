@@ -52,7 +52,22 @@ export const HlsVideo = forwardRef<HTMLVideoElement, Props>(function HlsVideo(
           play();
           return;
         }
-        const instance = new Hls({ enableWorker: true, lowLatencyMode: true });
+        const instance = new Hls({
+          enableWorker: true,
+          lowLatencyMode: true,
+          // Start on the variant that fits the bandwidth estimate (~500 kbps
+          // until measured) instead of the first one listed. Live masters list
+          // the highest quality first, so playback waited on a full top-quality
+          // segment (e.g. 2.3 MB for 10 s on the home popup stream) before the
+          // first frame; the lowest is ~0.6 MB. ABR steps quality up once
+          // playing.
+          startLevel: -1,
+          // …and play that first segment rather than spending one on a
+          // bandwidth test before showing anything.
+          testBandwidth: false,
+          // Fetch the first segment while the playlist is still being parsed.
+          startFragPrefetch: true,
+        });
         instance.loadSource(src);
         instance.attachMedia(el);
         instance.on(Hls.Events.MANIFEST_PARSED, play);
