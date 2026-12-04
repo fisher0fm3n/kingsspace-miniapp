@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createChannel, getChannelCategories } from "@/lib/api";
 import { moderateFields } from "@/lib/moderation";
 import { useAuth } from "@/lib/auth";
@@ -10,6 +10,14 @@ import { clean } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
 import { Spinner } from "@/components/Skeletons";
 import { ImageIcon } from "@/components/Icons";
+import { ImageCropper } from "@/components/ImageCropper";
+
+// Channel image shapes, matching the RN app (expo-image-picker allowsEditing):
+// a square avatar/thumbnail and a 16:9 cover.
+const THUMB_ASPECT = 1;
+const THUMB_OUTPUT = { width: 720, height: 720 };
+const COVER_ASPECT = 16 / 9;
+const COVER_OUTPUT = { width: 1280, height: 720 };
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -23,12 +31,13 @@ function fileToDataUrl(file: File): Promise<string> {
 function ImagePicker({
   label,
   value,
-  onPick,
+  onPickRaw,
   aspect,
 }: {
   label: string;
   value: string;
-  onPick: (dataUrl: string) => void;
+  /** The raw chosen image, before cropping. */
+  onPickRaw: (dataUrl: string) => void;
   aspect: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -54,7 +63,8 @@ function ImagePicker({
         className="hidden"
         onChange={async (e) => {
           const file = e.target.files?.[0];
-          if (file) onPick(await fileToDataUrl(file));
+          if (file) onPickRaw(await fileToDataUrl(file));
+          e.target.value = "";
         }}
       />
     </button>
@@ -63,6 +73,7 @@ function ImagePicker({
 
 export default function CreateChannel() {
   const router = useRouter();
+  const qc = useQueryClient();
   const { token, isLoggedIn, loading } = useAuth();
 
   const [name, setName] = useState("");
@@ -73,6 +84,12 @@ export default function CreateChannel() {
   const [cover, setCover] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Cropping: the raw chosen image and which field it is being cropped for.
+  const [rawImage, setRawImage] = useState("");
+  const [cropTarget, setCropTarget] = useState<"thumbnail" | "cover" | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!loading && !isLoggedIn) router.replace("/login");
@@ -117,6 +134,9 @@ export default function CreateChannel() {
         },
         token,
       );
+      // The channel list is cached (5-min staleTime, no refetch on focus), so
+      // without this the new channel only appeared after a full reload.
+      await qc.invalidateQueries({ queryKey: ["user-channels"] });
       const channelId = (res as any)?.data?.id;
       router.replace(channelId ? `/channel/${channelId}` : "/studio/channels");
     } catch (err) {
@@ -189,29 +209,36 @@ export default function CreateChannel() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold">
-                Thumbnail
-              </label>
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold">
+              Thumbnail
+            </label>
+            <div className="w-28">
               <ImagePicker
                 label="Add thumbnail"
                 value={thumbnail}
-                onPick={setThumbnail}
+                onPickRaw={(d) => {
+                  setRawImage(d);
+                  setCropTarget("thumbnail");
+                }}
                 aspect="aspect-square"
               />
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold">
-                Cover
-              </label>
-              <ImagePicker
-                label="Add cover"
-                value={cover}
-                onPick={setCover}
-                aspect="aspect-square"
-              />
-            </div>
+            <p className="mt-1 text-xs text-subtext">Square (1:1)</p>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold">Cover</label>
+            <ImagePicker
+              label="Add cover"
+              value={cover}
+              onPickRaw={(d) => {
+                setRawImage(d);
+                setCropTarget("cover");
+              }}
+              aspect="aspect-video"
+            />
+            <p className="mt-1 text-xs text-subtext">Wide banner (16:9)</p>
           </div>
 
           {error && <p className="text-sm text-error">{error}</p>}
@@ -224,6 +251,21 @@ export default function CreateChannel() {
             {submitting ? <Spinner size={18} /> : "Create channel"}
           </button>
         </form>
+      )}
+
+      {cropTarget && rawImage && (
+        <ImageCropper
+          src={rawImage}
+          aspectRatio={cropTarget === "cover" ? COVER_ASPECT : THUMB_ASPECT}
+          output={cropTarget === "cover" ? COVER_OUTPUT : THUMB_OUTPUT}
+          title={cropTarget === "cover" ? "Crop cover" : "Crop thumbnail"}
+          onCancel={() => setCropTarget(null)}
+          onApply={(dataUrl) => {
+            if (cropTarget === "cover") setCover(dataUrl);
+            else setThumbnail(dataUrl);
+            setCropTarget(null);
+          }}
+        />
       )}
     </div>
   );

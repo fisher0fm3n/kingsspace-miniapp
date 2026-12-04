@@ -16,49 +16,19 @@ import { PageHeader } from "@/components/PageHeader";
 import { Spinner } from "@/components/Skeletons";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageIcon } from "@/components/Icons";
+import { ImageCropper } from "@/components/ImageCropper";
 
-/** Profile pictures are stored at this size, square, as the app does. */
-const AVATAR_SIZE = 360;
+// Profile pictures are square, as the app does (expo-image-picker [1,1]). The
+// user positions the crop; the cropper exports at this size.
+const AVATAR_OUTPUT = { width: 720, height: 720 };
 
-/**
- * Crops the picked image to a centred square and scales it to AVATAR_SIZE as
- * a JPEG data URL. Phone photos run to several megabytes; this keeps the
- * upload small.
- */
-function toAvatarDataUrl(file: File): Promise<string> {
+/** Reads a chosen file to a data URL to hand to the cropper. */
+function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      const canvas = document.createElement("canvas");
-      canvas.width = AVATAR_SIZE;
-      canvas.height = AVATAR_SIZE;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        URL.revokeObjectURL(url);
-        reject(new Error("Couldn't read that image."));
-        return;
-      }
-      ctx.drawImage(
-        img,
-        (img.naturalWidth - side) / 2,
-        (img.naturalHeight - side) / 2,
-        side,
-        side,
-        0,
-        0,
-        AVATAR_SIZE,
-        AVATAR_SIZE,
-      );
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", 0.8));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Couldn't read that image."));
-    };
-    img.src = url;
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Couldn't read that image."));
+    reader.readAsDataURL(file);
   });
 }
 
@@ -77,6 +47,9 @@ export default function EditProfilePage() {
   const [picture, setPicture] = useState("");
   /** A newly picked picture, not yet uploaded. */
   const [pendingPicture, setPendingPicture] = useState("");
+  /** Raw chosen image awaiting crop. */
+  const [rawImage, setRawImage] = useState("");
+  const [showCropper, setShowCropper] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -110,8 +83,8 @@ export default function EditProfilePage() {
     setError("");
     setSaved(false);
     try {
-      const dataUrl = await toAvatarDataUrl(file);
-      setPendingPicture(dataUrl);
+      setRawImage(await fileToDataUrl(file));
+      setShowCropper(true);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -285,6 +258,21 @@ export default function EditProfilePage() {
             {saving ? <Spinner size={18} /> : "Save changes"}
           </button>
         </form>
+      )}
+
+      {showCropper && rawImage && (
+        <ImageCropper
+          src={rawImage}
+          aspectRatio={1}
+          output={AVATAR_OUTPUT}
+          title="Crop photo"
+          hint="Drag to reposition, pinch or scroll to zoom. Your photo is cropped to a square."
+          onCancel={() => setShowCropper(false)}
+          onApply={(dataUrl) => {
+            setPendingPicture(dataUrl);
+            setShowCropper(false);
+          }}
+        />
       )}
     </div>
   );

@@ -5,21 +5,27 @@ import Cropper from "cropperjs";
 import "cropperjs/dist/cropper.css";
 
 /**
- * Full-screen thumbnail cropper. Wraps cropperjs (v1, framework-agnostic) so it
+ * Full-screen image cropper. Wraps cropperjs (v1, framework-agnostic) so it
  * works on React 19 without the react-cropper peer-dependency friction. The
- * crop box is locked to the chosen aspect ratio and exported at a fixed output
- * size, so landscape thumbnails come out 1280×720 and portrait ones 1080×1920.
+ * crop box is locked to the given aspect ratio and exported at a fixed output
+ * size — mirroring the RN app's expo-image-picker `allowsEditing` + `aspect`,
+ * so channel avatars come out square, covers 16:9, and video thumbnails
+ * 16:9 / 9:16.
  */
-export function ThumbnailCropper({
+export function ImageCropper({
   src,
   aspectRatio,
   output,
+  title = "Crop image",
+  hint = "Drag to reposition, pinch or scroll to zoom. The frame is locked to the required shape.",
   onCancel,
   onApply,
 }: {
   src: string;
   aspectRatio: number;
   output: { width: number; height: number };
+  title?: string;
+  hint?: string;
   onCancel: () => void;
   onApply: (dataUrl: string) => void;
 }) {
@@ -75,7 +81,7 @@ export function ThumbnailCropper({
         >
           Cancel
         </button>
-        <span className="text-sm font-semibold text-white">Crop thumbnail</span>
+        <span className="text-sm font-semibold text-white">{title}</span>
         <button
           type="button"
           onClick={apply}
@@ -88,10 +94,7 @@ export function ThumbnailCropper({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={imgRef} src={src} alt="" className="block max-w-full" />
       </div>
-      <p className="px-4 py-3 text-center text-xs text-white/60">
-        Drag to reposition, pinch or scroll to zoom. The frame is locked to the
-        selected orientation.
-      </p>
+      <p className="px-4 py-3 text-center text-xs text-white/60">{hint}</p>
     </div>
   );
 }

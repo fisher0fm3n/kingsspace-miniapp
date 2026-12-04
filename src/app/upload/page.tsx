@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Spinner } from "@/components/Skeletons";
 import { Img } from "@/components/Img";
 import { UploadIcon, ImageIcon } from "@/components/Icons";
-import { ThumbnailCropper } from "@/components/upload/ThumbnailCropper";
+import { ImageCropper } from "@/components/ImageCropper";
 
 type UploadStatus = "idle" | "uploading" | "done" | "failed";
 
@@ -819,10 +819,12 @@ export default function UploadPage() {
       </form>
 
       {showCropper && rawThumbImage && (
-        <ThumbnailCropper
+        <ImageCropper
           src={rawThumbImage}
           aspectRatio={thumbnailAspectRatio}
           output={thumbnailOutputSize}
+          title="Crop thumbnail"
+          hint="Drag to reposition, pinch or scroll to zoom. The frame is locked to the selected orientation."
           onCancel={() => setShowCropper(false)}
           onApply={(dataUrl) => {
             setThumbDataUrl(dataUrl);
