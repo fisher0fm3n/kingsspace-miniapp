@@ -85,7 +85,9 @@ export default function StudioChannels() {
               className="overflow-hidden rounded-2xl border border-border bg-card"
             >
               <Link href={`/channel/${c.id}`} className="block">
-                <div className="relative h-28 w-full bg-card2">
+                {/* Matches the RN studio card: 150px cover, avatar inline below
+                    it (not overlapping the cover). */}
+                <div className="relative h-[150px] w-full bg-card2">
                   <Img
                     src={fixCdn(c.cover)}
                     alt=""
@@ -96,7 +98,7 @@ export default function StudioChannels() {
                   <Img
                     src={channelAvatar(c)}
                     alt={clean(c.channel)}
-                    className="-mt-8 h-14 w-14 shrink-0 rounded-full border-2 border-card bg-card2 object-cover"
+                    className="h-[58px] w-[58px] shrink-0 rounded-full bg-card2 object-cover"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
